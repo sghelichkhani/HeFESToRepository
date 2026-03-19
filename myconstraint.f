@@ -26,7 +26,12 @@ c	     if (chcalc) val = vfunc(x) - wmagg/vtarg
 	     if (chcalc) val = vfunc(x)/wmagg - 1./vtarg
 	    end if
             if (need_gradient.ne.0) then
-             call dgemv('Transpose q2',nspec,nnull,one,q2,nspecp,d,ione,zero,grad,ione)
+	     if (nnull .gt. 0) then
+              call dgemv('Transpose q2',nspec,nnull,one,q2,nspecp,d,ione,zero,grad,ione)
+	     else
+	      do 3 i=1,ndim
+3	      grad(i) = 0.0d0
+	     end if
 	     if (adcalc .and. nvet .ne. 0) grad(nnull+nvet) = 0.
 	     if (chcalc .and. nvep .ne. 0) grad(nnull+nvep) = 0.
 	     if (d(nspec+nvet) .ne. 0. .and. nvet .ne. 0) then

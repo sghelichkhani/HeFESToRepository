@@ -25,6 +25,7 @@ c        write(31,'(71f9.5)') (n(i),i=1,nspec)
 11	continue
 
 !  Solve linear problem q2^T*q2*nnew = q2^T*(n-n1)
+	if (nnull .gt. 0) then
         call dgemv('Transpose q2',nspec,nnull,one,q2,nspecp,ndiff,ione,zero,bb,ione)
         call dgemm('Transpose q2','N',nnull,nnull,nspec,one,q2,nspecp,q2,nspecp,zero,u,nspecp)
         do 3 i=1,nnull
@@ -34,6 +35,7 @@ c        write(31,'(71f9.5)') (n(i),i=1,nspec)
         do 2 i=1,nnull
          nnew(i) = bbx(i,1)
 2       continue
+	end if
 
 	if (.not. valid(vsum,nnew)) then
 	 write(31,*) 'WARNING: newfrm ends with invalid n-vector',nnull,vsum

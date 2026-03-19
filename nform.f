@@ -15,7 +15,8 @@ C  The species vector formed from the projected null space directions
 C
 C  n = n1 + q2*nnew
 C
-	call dgemv('Normal q2',nspec,nnull,one,q2,nspecp,nnew,ione,one,n,ione)
+	if (nnull .gt. 0)
+     &	 call dgemv('Normal q2',nspec,nnull,one,q2,nspecp,nnew,ione,one,n,ione)
 
         return
         end

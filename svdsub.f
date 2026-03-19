@@ -33,6 +33,10 @@ c       do 16 i=1,m
 c        write(31,'(99f5.2)') (swork(i,j),j=1,n)
 c16     continue
 
+	if (m .le. 0 .or. n .le. 0) then
+	 nnulls = n
+	 return
+	end if
 	call dgesvd('A','A',m,n,swork,msp,w,u,msp,v,nsp,work,5*nsp,info)
         k1 = 0
         k2 = 0
@@ -60,13 +64,15 @@ clapack
 141	continue
 c solve linear problem: x = V*w*U^T*b
 c y=U^T*b
-	call dgemv('T',m,m,one,u,msp,b,ione,zero,y,ione)
+	if (m .gt. 0)
+     &	 call dgemv('T',m,m,one,u,msp,b,ione,zero,y,ione)
 c y_j*1/w_j with small values of 1/w_j having been set to zero
 	do 151 i=1,n
 	 y(i) = y(i)*rw(i)
 151	continue
 c  V*y note that dgesvd returned V^T
-	call dgemv('T',n,n,one,v,nsp,y,ione,zero,n1,ione)
+	if (n .gt. 0)
+     &	 call dgemv('T',n,n,one,v,nsp,y,ione,zero,n1,ione)
 clapack
         if (k1 .ne. m) write(31,*) 'WARNING: matrix is ill-conditioned',k1,k2,m,n,nnull
         nnulls = k2

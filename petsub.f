@@ -159,6 +159,14 @@ C  Check whether removal of spinodal instability generates infeasible solution a
 	end if
 83	continue
 84	continue
+	if (nnull .lt. 0) then
+	 write(31,*) 'WARNING: nnull<0, no solution possible',
+     &    nnull,Pi,Ti
+	 write(*,'(a,f12.2,a,f12.2)')
+     &    'WARNING: over-determined system at P=',Pi,' T=',Ti
+	 itersum = -1
+	 return
+	end if
 	write(31,*) 'DEBUG: about to call gibmin',Pi,Ti
 	call flush(31)
         call gibmin(nnew,fret,iter)
@@ -178,12 +186,14 @@ C  Check whether removal of spinodal instability generates infeasible solution a
 	if (spinlog .or. reslog) then
 	 call newfrm3(s,dn,n,nspec,nc,ncs)
 	 call sform(s,b,n1,q1,q2,nspec,nco,nc,ncs,nnull,nnulls,absents)
-         call newfrm(q2,n,n1,nnew,nspec,nnull,absents)
-         call gibmin(nnew,fret,iter)
-         itersum = itersum + iter
-	 write(31,*) 'Calling ssave from petsub 2'
-         call ssave(fret,qual,nnew,fretsav,qualsav,absentsav,absentssav,nnewsav,ftol,succes,ires)
-         call writeout(nnew,qual,itersum,-iprint)
+	 if (nnull .ge. 0) then
+          call newfrm(q2,n,n1,nnew,nspec,nnull,absents)
+          call gibmin(nnew,fret,iter)
+          itersum = itersum + iter
+	  write(31,*) 'Calling ssave from petsub 2'
+          call ssave(fret,qual,nnew,fretsav,qualsav,absentsav,absentssav,nnewsav,ftol,succes,ires)
+          call writeout(nnew,qual,itersum,-iprint)
+	 end if
 	end if
 
 C  Skip phase addition or subtraction
@@ -338,6 +348,7 @@ C  Remove phases one by one and check for minimum energy solution
 
 C  Phase Rule Not Violated
 101      continue
+	 if (nnull .lt. 0) go to 11
          call gibmin(nnew,fret,iter)
          itersum = itersum + iter
 	 write(31,*) 'Calling ssave from petsub 3'
@@ -353,12 +364,14 @@ C  Phase Rule Not Violated
 	 if (spinlog .or. reslog) then
 	  call newfrm3(s,dn,n,nspec,nc,ncs)
           call sform(s,b,n1,q1,q2,nspec,nco,nc,ncs,nnull,nnulls,absents)
-          call newfrm(q2,n,n1,nnew,nspec,nnull,absents)
-          call gibmin(nnew,fret,iter)
-          itersum = itersum + iter
-          write(31,*) 'Calling ssave from petsub 4'
-          call ssave(fret,qual,nnew,fretsav,qualsav,absentsav,absentssav,nnewsav,ftol,succes,ires)
-          call writeout(nnew,qual,itersum,-iprint)
+	  if (nnull .ge. 0) then
+           call newfrm(q2,n,n1,nnew,nspec,nnull,absents)
+           call gibmin(nnew,fret,iter)
+           itersum = itersum + iter
+           write(31,*) 'Calling ssave from petsub 4'
+           call ssave(fret,qual,nnew,fretsav,qualsav,absentsav,absentssav,nnewsav,ftol,succes,ires)
+           call writeout(nnew,qual,itersum,-iprint)
+	  end if
 	 end if
          if (.not. valid(vsum,nnew)) then
           write(31,*) 'WARNING: Solution is invalid',vsum

@@ -8,7 +8,12 @@
 	double precision sgrad(nspecp)
         common /tfindc/ tlast,vtarg,starg,phugo,vhugo,ehugo,dvdpmol,dsdtmol,dhdpmol,dhdtmol,wmagg,chcalc,adcalc,hucalc,nvet,nvep
 
-	call dgemv('Transpose q2',nspec,nnull,one,q2,nspecp,sspeca,ione,zero,sgrad,ione)
+	if (nnull .gt. 0) then
+	 call dgemv('Transpose q2',nspec,nnull,one,q2,nspecp,sspeca,ione,zero,sgrad,ione)
+	else
+	 do 3 i=1,nspecp
+3	 sgrad(i) = 0.0d0
+	end if
 	sgrad(nnull+nvet) = dsdtmol
 	entagg = sfunc(x)
 
