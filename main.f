@@ -1,3 +1,4 @@
+        use ieee_arithmetic, only: ieee_is_nan
         include 'P1'
         include 'dos.inc'
         include 'const.inc'
@@ -11,8 +12,10 @@
         double precision qq,rho,vtarg,starg,superad,T1,tcal,tfreeze,thet,Ti,Tiphy,tlast
 	double precision uth,uto,vhugo,vol,volve,wmagg,zeta,depth,vdeb,gamdeb,bkve
 	double precision start,finish,gmainloop,gibbs,func,Pisave,Tisave,Pfrozen,Tfrozen
+	double precision nan_val
 	integer i,ibulk,ic,icfe,ip,iphyflag,ispec,itersum,itertot,jt,icalc,noln,j
 	integer nbulk,nt,np,nvet,nvep,nobm,noth,maxij,lineart,nbm,mfit
+	integer nfailed
         character*2 atom(natomp),comp(natomp)
         character*80 phname(nphasep),sname(nspecp)
         double precision K,Ks
@@ -45,6 +48,9 @@ c     &                 superad,nPREM,ns,adiabat,chcalc,adcalc,hucalc
         common /liqc/ aliqc(nparp,nparp),mfit,nobm,noth,sfix,vofix,cvfix,maxij,lineart,nbm,noln
         tfix = .false.
 	pfix = .false.
+	nan_val = 0.0d0
+	nan_val = nan_val / nan_val
+	nfailed = 0
         starg = 0.
         tlast = 0.
         phugo = 0.
@@ -138,11 +144,28 @@ c          if (adcalc .and. tlast .ne. 0.) Ti = tlast
 	   go to 10
 	  end if
           call petsub(nnew,itersum,ione)
+          if (itersum .eq. -1) then
+           nfailed = nfailed + 1
+           write(*,'(a,f12.2,a,f12.2,a,i8)')
+     &      'WARNING: skipping P=',Pi,' T=',Tiphy,
+     &      ' (no solution). Total failures:',nfailed
+           go to 2
+          end if
 10        tlast = Ti
           itertot = itertot + itersum
           iphyflag = 1
           if (.not. adcalc) Ti = Tiphy
           call physub(nnew,rho,wmagg,freeagg,1)
+          if (ieee_is_nan(rho) .or. rho .le. 0.0d0) then
+           nfailed = nfailed + 1
+           write(*,'(a,f12.2,a,f12.2,a,i8)')
+     &      'WARNING: invalid result at P=',Pi,' T=',Ti,
+     &      ' (skipped). Total failures:',nfailed
+           write(31,'(a,f12.2,a,f12.2)')
+     &      'WARNING: invalid result at P=',Pi,' T=',Ti
+           iphyflag = 0
+           go to 2
+          end if
           if (adcalc) write(75,'(4f16.5)') depth(Pi),Pi,Ti,ent
           iphyflag = 0
 c         if (jt .eq. 1) then
@@ -163,6 +186,12 @@ c         if (jt .eq. 1) then
 	print*, 'time for main loop (s) = ',gmainloop
         print '(a34,5i12)', 'Number of iterations, per point = '
      &    ,itertot,nint(float(itertot)/float((nbulk+1)*(nP+1)*(nT+1))),nbulk+1,nP+1,nT+1
+	if (nfailed .gt. 0) then
+	 print '(a,i8,a,i8,a)', 'WARNING: ',nfailed,' of ',
+     &    (nbulk+1)*(nP+1)*(nT+1),' points failed and were skipped'
+	 write(31,'(a,i8,a,i8,a)') 'WARNING: ',nfailed,' of ',
+     &    (nbulk+1)*(nP+1)*(nT+1),' points failed and were skipped'
+	end if
 	write(31,*) ' '
 	write(31,*) 'time for main loop (s) = ',gmainloop
         write(31,'(a34,5i12)') 'Number of iterations, per point = '

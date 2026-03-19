@@ -30,8 +30,11 @@ c  minimization without derivatives, prentice-hall, inc. (1973).
 c
       double precision  a,b,c,d,e,eps,fa,fb,fc,tol1,xm,p,q,r,s
       double precision  dabs, d1mach
+      integer iter
+      integer, parameter :: maxiter=500
 c   10 eps = d1mach(4)
    10 eps = 1.e-12
+      iter = 0
       tol1 = eps+1.0d0
 c
       a=ax
@@ -49,7 +52,12 @@ c     check that f(ax) and f(bx) have different signs
       fc=fa
       d=b-a
       e=d
-   30 if (dabs(fc).ge.dabs(fb)) go to 40
+   30 iter = iter + 1
+      if (iter .gt. maxiter) then
+         write(6,*) 'WARNING: zeroint exceeded max iterations'
+         go to 150
+      end if
+      if (dabs(fc).ge.dabs(fb)) go to 40
       a=b
       b=c
       c=a

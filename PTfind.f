@@ -4,7 +4,7 @@
 	double precision Pi,Ti,superad,alp,cap,cv,deltas,depths,dgdt,dhdpmol,dhdtmol,dvdpmol,dsdtmol,ehugo,ent,entrop
 	double precision errt,etas,freeagg,ftot,gamma,gsh,ph,phugo,pisave,pzp,qq,rho,vtarg,starg,tcal,thet,thug
 	double precision tisen,tlast,ttry1,ttry2,uth,uto,vhugo,vol,wmagg,zeta,clow,cupp,thugo,tad0
-	double precision zeroint,vdeb,gamdeb,Tspin
+	double precision zeroint,vdeb,gamdeb,Tspin,hugoniot
 	include 'P1'
 	include 'const.inc'
         logical adiabat,chcalc,adcalc,hucalc

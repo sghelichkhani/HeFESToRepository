@@ -10,7 +10,8 @@
 	integer itersum,iprint,i,iadd,ic,icase,iph,ires,ispec,iter,loop,lphmin,lphtmp,nadd,ncall,nphprestmp,iextra
 	double precision apar,dhdpmol,dhdtmol,dvdpmol,dsdtmol,ehugo,feas,fret,fretmin,fretsav,ftol,phugo,Pi,prdiff
 	double precision qual,qualmax,qualsav,vtarg,starg,Ti,tlast,val,vhugo,vsum,gspec,func,wmagg
-	double precision start,finish,gphadd,gpetsub,pstart,pfinish
+	double precision start,finish,gphadd,gpetsub,pstart,pfinish,pcheck
+	double precision, parameter :: petsub_timeout=60.0d0
         logical add,reset,allow(nphasep),valid,resall,vtest
 	logical chcalc,adcalc,hucalc,adcalcsav,chcalcsav
         double precision nnew(nspecp)
@@ -103,18 +104,26 @@ c         write(31,'(99f5.1)') (q2(i,j),j=1,nnull)
 c141     continue
 
 	call spinrem(f,nspec,nph,absent,absents,allow,spinlog)
+	write(31,*) 'DEBUG: spinlog=',spinlog,' reslog=',reslog
+	call flush(31)
 	if (reslog .or. spinlog) call sform(s,b,n1,q1,q2,nspec,nco,nc,ncs,nnull,nnulls,absents)
 	if (.not. spinlog) go to 84
+	write(31,*) 'DEBUG: calling nlfeas, nnull=',nnull,' nnulls=',nnulls
+	call flush(31)
 C  Check whether removal of spinodal instability generates infeasible solution and add phases as necessary
         if (.not. valid(vsum,nnew)) call nlfeas(n,nnew,nspec,feas,icase,ione)
+	write(31,*) 'DEBUG: back from nlfeas, icase=',icase
+	call flush(31)
 	if (nnull .ne. nnulls .or. icase .ne. 0) then
          write(31,*) 'WARNING: sform failed after spinrem',nnull,nnulls,ires
+	 call flush(31)
          do 81 lph=1,nph
 	  add = .false.
           if (.not. absent(lph)) go to 81
 	  if (.not. allow(lph)) go to 81
 	  if (spinph(lph)) go to 81
           write(31,*) 'Try adding phase',lph
+	  call flush(31)
 	  add = .true.
 	  absent(lph) = .false.
           do 82 ispec=1,nspec
@@ -131,15 +140,27 @@ C  Check whether removal of spinodal instability generates infeasible solution a
            write(31,*) 'feasible failed for',lph,' skipping',icase
            go to 81
           end if
+	  call cpu_time(pcheck)
+	  if (pcheck - pstart .gt. petsub_timeout) then
+	   write(*,'(a,2f12.2)') 'WARNING: petsub timeout at P=',Pi,
+     &      ' T=',Ti
+	   write(31,'(a,2f12.2)') 'WARNING: petsub timeout at P=',Pi,
+     &      ' T=',Ti
+	   itersum = -1
+	   return
+	  end if
 	  go to 83
 81	 continue
-	 if (.not. add) then
-	  write(31,*) 'ERROR: Failed to find feasible solution'
-	  stop
-	 end if
+	  write(31,*) 'WARNING: Failed to find feasible solution'
+	  write(*,'(a,f12.2,a,f12.2)')
+     &     'WARNING: no feasible solution at P=',Pi,' T=',Ti
+	  itersum = -1
+	  return
 	end if
 83	continue
 84	continue
+	write(31,*) 'DEBUG: about to call gibmin',Pi,Ti
+	call flush(31)
         call gibmin(nnew,fret,iter)
         write(31,*) 'back from gibmin absents   ',(absents(ispec),ispec=1,nspec)
         write(31,*) 'back from gibmin absentssav',(absentssav(ispec),ispec=1,nspec)
@@ -172,6 +193,15 @@ C
 C  Check for phase addition or subtraction
 
         do 11 iadd=1,iaddmax
+	 call cpu_time(pcheck)
+	 if (pcheck - pstart .gt. petsub_timeout) then
+	  write(*,'(a,2f12.2)') 'WARNING: petsub timeout at P=',Pi,
+     &     ' T=',Ti
+	  write(31,'(a,2f12.2)') 'WARNING: petsub timeout at P=',Pi,
+     &     ' T=',Ti
+	  itersum = -1
+	  return
+	 end if
          if (adcalc) then
           adcalc = .false.
           val = func(nnew)
@@ -399,6 +429,15 @@ c        if (loop .le. loopmax .and. qual .gt. qtest) then
 	 resall = .false.
 c	 if (reslog) then
 	 if (reslog .or. qual .gt. qtest) then
+	  call cpu_time(pcheck)
+	  if (pcheck - pstart .gt. petsub_timeout) then
+	   write(*,'(a,2f12.2)') 'WARNING: petsub timeout at P=',Pi,
+     &      ' T=',Ti
+	   write(31,'(a,2f12.2)') 'WARNING: petsub timeout at P=',Pi,
+     &      ' T=',Ti
+	   itersum = -1
+	   return
+	  end if
 	  reset = .true.
 	  print*, 'INFORMATION: Looping back in petsub with restore and reset',reslog,qual,qtest
 	  write(31,*) 'INFORMATION: Looping back in petsub with restore and reset',reslog,qual,qtest

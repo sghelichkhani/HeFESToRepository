@@ -7,6 +7,7 @@
 
 	integer ndim,i,j,jconstr,nconstr,iph,ispec
 	double precision dhdpmol,dhdtmol,dvdpmol,dsdtmol,ehugo,phugo,vtarg,starg,tlast,vhugo,vsum,wmagg
+	double precision q2norm,ddot
             external myfunc, myconstraint
              double precision da(nspecp,nspecp)
              double precision x(nspecp), minf
@@ -26,6 +27,13 @@ c	     double precision, parameter :: Tsmall = 1.e-5, eps=1.e-10
 	     data ncallold/0/
              include 'nlopt.f'
 
+	if (ndim .lt. 0) then
+	 write(31,*) 'WARNING: nlmin_L skipped, ndim=',ndim
+	 minf = 0.0d0
+	 iter = 0
+	 ires = -1
+	 return
+	end if
 	opt = 0
 	local_opt = 0
              call nlo_create(opt, NLOPT_LD_SLSQP, ndim)
@@ -74,6 +82,8 @@ C     Also modify the subroutine valid.f to invalidate solutions with n_i<0.
 	if (ncall .eq. 0) write(31,*) 'Constraining all species amounts to be positive definite'
 	do 22 ispec=1,nspec
 	 if (absents(ispec)) go to 22
+	 q2norm = ddot(nnull,q2(ispec,1),nspecp,q2(ispec,1),nspecp)
+	 if (q2norm .lt. 1.d-12) go to 22
 	 nconstr = nconstr + 1
 	 da(ispec,nconstr) = -1.0
 22	continue
@@ -89,6 +99,8 @@ C  Add positive definitiveness constraint to each member of pairs of species wit
 C  This is necessary to prevent a large negative amount of one member of the pair.
 	do 21 ispec=1,nspec
 	 if (absents(ispec)) go to 21
+	 q2norm = ddot(nnull,q2(ispec,1),nspecp,q2(ispec,1),nspecp)
+	 if (q2norm .lt. 1.d-12) go to 21
 	 iph = lphase(ispec)
          if (ispec  .ge. iophase(iph) .and. ispec .le. iophase(iph)+mophase(iph)-1) then
 	  nconstr = nconstr+1
@@ -124,9 +136,10 @@ c             call nlo_set_xtol_rel(ires, opt, 1.D-4)
 c             call nlo_set_xtol_abs(ires, opt, ssmall)
              call nlo_set_ftol_abs(ires, opt, 1.D-15)
              call nlo_set_maxeval(ires, opt, maxeval)
+             call nlo_set_maxtime(ires, opt, 30.0D0)
 c             call nlo_set_ftol_abs(ires, local_opt, 1.D-15)
 c             call nlo_set_maxeval(ires, local_opt, maxeval)
-     
+
              call nlo_optimize(ires, opt, x, minf)
              if (ires.lt.0) then
               if (ires .ne. -4) write(31,'(a22,2i5,999f12.5)') 'WARNING: nlopt failed!',ires,iter,Pi,Ti,vtarg,starg,minf	

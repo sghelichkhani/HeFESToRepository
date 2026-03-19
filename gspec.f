@@ -40,6 +40,9 @@
      &                    Go,Gop,Got)
 
 c	print '(a11,i5,99f12.5)', 'x1a volumes',ispec,(x1a(jj),jj=1,47)
+        write(31,'(a,i4,a,f10.2,a,f10.2,a,f4.0)')
+     &   'DEBUG gspec ispec=',ispec,' P=',Pi,' T=',Ti,' htl=',htl
+	call flush(31)
         if (Ti .lt. Tsmall) then
 c	 print*, 'WARNING: Temperature is less than Tsmall',Ti
 c	 write(31,*) 'WARNING: Temperature is less than Tsmall',Ti

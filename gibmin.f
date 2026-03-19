@@ -58,6 +58,12 @@ c         write(31,*) (nnew(i),i=1,nnull)
 	 ndim = ndim + 1
 	 nnew(ndim) = Pi
 	end if
+	if (ndim .lt. 0) then
+	 write(31,*) 'WARNING: gibmin skipping nlmin_L, ndim=',ndim
+	 fret = +1.e15
+	 itersum = 0
+	 return
+	end if
 	if (adcalc) call Tlfeas(Tfeas,nnew)
 	if (chcalc) call Plfeas(Pfeas,nnew)
 	if (chcalc) write(31,*) 'Back from Plfeas = ',Pfeas

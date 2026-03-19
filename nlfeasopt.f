@@ -6,7 +6,7 @@
 	include 'lag.inc'
 
 	integer ndim,icase,i,ic,j,jconstr,jspec,nconstr,need_gradient,iph,ispec,jph,kph,itry
-	double precision grad,val,vsum
+	double precision grad,val,vsum,q2norm,ddot
             external myfeas, myconfeas
              double precision da(nspecp,nspecp)
              double precision x(nspecp), minf
@@ -19,6 +19,13 @@
 	double precision, parameter :: ftol=1.e-5, xtol=1.e-5
 c	print*, 'nlmin',nconstr,ndim
 
+	if (ndim .le. 0 .or. nc .ge. ndim) then
+	 write(31,*) 'WARNING: nlfeasopt skipped, ndim=',ndim,
+     &    ' nc=',nc
+	 icase = -1
+	 ires = -1
+	 return
+	end if
              call nlo_create(opt, NLOPT_LD_SLSQP, ndim)
              call nlo_set_min_objective(ires, opt, myfeas, 0)
 
@@ -31,6 +38,8 @@ c	go to 24
 C---> Constrain the amount of each present species to be greater than zero
         do 22 ispec=1,nspec
          if (absents(ispec)) go to 22
+         q2norm = ddot(nnull,q2(ispec,1),nspecp,q2(ispec,1),nspecp)
+         if (q2norm .lt. 1.d-12) go to 22
          nconstr = nconstr + 1
          da(ispec,nconstr) = -1.0
 22      continue
@@ -44,6 +53,8 @@ C  Add positive definitiveness constraint to each member of pairs of species wit
 C  This is necessary to prevent a large negative amount of one member of the pair.
         do 21 ispec=1,nspec
          if (absents(ispec)) go to 21
+         q2norm = ddot(nnull,q2(ispec,1),nspecp,q2(ispec,1),nspecp)
+         if (q2norm .lt. 1.d-12) go to 21
          iph = lphase(ispec)
          if (ispec  .ge. iophase(iph) .and. ispec .le. iophase(iph)+mophase(iph)-1) then
           nconstr = nconstr+1
@@ -85,7 +96,11 @@ c             call nlo_set_xtol_rel(ires, opt, 1.D-4)
 c             call nlo_set_xtol_abs(ires, opt, ssmall)
              call nlo_set_ftol_abs(ires, opt, 1.E-10)
              call nlo_set_maxeval(ires, opt, 100)
+             call nlo_set_maxtime(ires, opt, 5.0D0)
      
+             write(31,*) 'DEBUG nlfeasopt: ndim=',ndim,
+     &        ' nconstr=',nconstr,' nc=',nc
+             call flush(31)
              call nlo_optimize(ires, opt, x, minf)
              if (ires.lt.0) then
                write(31,*) 'WARNING: nlopt failed in nlfeas!',ires,(x(i),i=1,ndim)
