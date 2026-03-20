@@ -4,8 +4,10 @@
         include 'chem.inc'
 	include 'absent.inc'
         include 'lag.inc'
+        include 'mpif.h'
 
 	integer np,nt,nbulk,i,ispec,iensem,nvet,nvep,iextra
+	integer mpi_ierr
 	double precision P1,dp,T1,dt,superad,tfreeze,P2,Pi,T2,Ti
         logical adiabat,chcalc,adcalc,hucalc,frozen
         logical isochor
@@ -40,7 +42,7 @@ C  No solution is possible for the initial guess: the number of equations exceed
          print*, 'Try reducing number of components or'
          print*, 'increasing number of phases or species present in initial guess'
          print*, '************************************'
-         stop
+         call MPI_Abort(MPI_COMM_WORLD, 1, mpi_ierr)
         end if
 
         call sform(s,b,n1,q1,q2,nspec,nco,nc,ncs,nnull,nnulls,absents)
@@ -63,7 +65,7 @@ C  No solution is possible for the initial guess.  The phase assemblage does not
          print*, 'Try reducing number of components'
          print*, 'or increasing numher of phases or species present in the initial guess'
          print*, '*******************************************'
-         stop
+         call MPI_Abort(MPI_COMM_WORLD, 1, mpi_ierr)
         end if
 
         do 3 i=1,nnull
@@ -115,8 +117,8 @@ c        if (nT .eq. -3 .and. nP .ge. 0) then
 	if (iensem .eq. -6) then
 	 frozen = .true.
 	end if
-        if (nP .lt. 0) stop 'nP less than zero'
-        if (nT .lt. 0) stop 'nT less than zero'
+        if (nP .lt. 0) call MPI_Abort(MPI_COMM_WORLD, 1, mpi_ierr)
+        if (nT .lt. 0) call MPI_Abort(MPI_COMM_WORLD, 1, mpi_ierr)
         if (nP .ne. 0) dP = (P2 - P1)/float(nP)
         if (nT .ne. 0) dT = (T2 - T1)/float(nT)
         Pi = P1

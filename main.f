@@ -6,6 +6,7 @@
         include 'lag.inc'
         include 'absent.inc'
         include 'elem.inc'
+        include 'mpif.h'
 
 	double precision alp,apar,Cp,Cv,cpve,deltas,depthp,dgdt,dp,dt,dhdpmol,dhdtmol,dvdpmol,dsdtmol
 	double precision ehugo,ent,entve,etas,freeagg,ftot,gamma,gsh,P1,ph,phugo,pi,pzp
@@ -16,6 +17,10 @@
 	integer i,ibulk,ic,icfe,ip,iphyflag,ispec,itersum,itertot,jt,icalc,noln,j
 	integer nbulk,nt,np,nvet,nvep,nobm,noth,maxij,lineart,nbm,mfit
 	integer nfailed
+	integer myrank, nprocs, ierr
+	integer jt_start, jt_end, jt_chunk, jt_rem
+	integer itertot_global, nfailed_global
+	logical first_t_row
         character*2 atom(natomp),comp(natomp)
         character*80 phname(nphasep),sname(nspecp)
         double precision K,Ks
@@ -46,6 +51,9 @@ c     &                 superad,nPREM,ns,adiabat,chcalc,adcalc,hucalc
         common /spinc/ spinod,spinph
         common /tfixc/ tfix,pfix
         common /liqc/ aliqc(nparp,nparp),mfit,nobm,noth,sfix,vofix,cvfix,maxij,lineart,nbm,noln
+        call MPI_Init(ierr)
+        call MPI_Comm_rank(MPI_COMM_WORLD, myrank, ierr)
+        call MPI_Comm_size(MPI_COMM_WORLD, nprocs, ierr)
         tfix = .false.
 	pfix = .false.
 	nan_val = 0.0d0
@@ -63,8 +71,10 @@ c     &                 superad,nPREM,ns,adiabat,chcalc,adcalc,hucalc
         maxij = nobm + noth
         lineart = 9
 
+        call open_rank_files(myrank)
         na = 0
         call setup(binit,dbulk,P1,dP,nP,T1,dT,nT,superad,tfreeze,nbulk,adiabat,chcalc,adcalc,hucalc,frozen,nvet,nvep)
+        call redirect_named_files(myrank)
 
 	if (frozen) Pfrozen = superad
 	if (frozen) Tfrozen = tfreeze
@@ -75,6 +85,17 @@ c     &                 superad,nPREM,ns,adiabat,chcalc,adcalc,hucalc
 	if (chcalc) Pi = superad
 	starg = 0.0
 	vtarg = 1.0
+c     Compute contiguous T block for this rank
+	jt_chunk = (nT + 1) / nprocs
+	jt_rem = mod(nT + 1, nprocs)
+	if (myrank .lt. jt_rem) then
+	  jt_start = myrank * (jt_chunk + 1) + 1
+	  jt_end = jt_start + jt_chunk
+	else
+	  jt_start = jt_rem * (jt_chunk + 1)
+     &              + (myrank - jt_rem) * jt_chunk + 1
+	  jt_end = jt_start + jt_chunk - 1
+	end if
 	call cpu_time(start)
         do 3 ibulk = 1,nbulk+1
 	 icalc = 0
@@ -93,8 +114,9 @@ c     &                 superad,nPREM,ns,adiabat,chcalc,adcalc,hucalc
          print*, (b(ic),ic=1,nco)
          write(31,*) 'Bulk Composition',nnull,nnulls
          write(31,*) (b(ic),ic=1,nco)
-        do 1 jt=1,nT+1
-         if (jt .gt. 1) then
+	first_t_row = .true.
+        do 1 jt=jt_start,jt_end
+         if (.not. first_t_row) then
           do 11 i=1,nspec
            absents(i) = absentso(i)
            nnew(i) = nnewold(i)
@@ -109,6 +131,7 @@ c     &                 superad,nPREM,ns,adiabat,chcalc,adcalc,hucalc
 	   write(31,*) 'assign Ti',jT,(nnew(i),i=1,nnull+nvet),Ti
 	  end if
          end if
+	 first_t_row = .false.
          do 2 ip=1,nP+1
           if (nbulk .eq. 0) print*, jt,ip
           if (.not. chcalc) Pi = P1 + dP*float(ip-1)
@@ -183,20 +206,31 @@ c         if (jt .eq. 1) then
 3       continue
 	call cpu_time(finish)
 	gmainloop = finish - start
-	print*, 'time for main loop (s) = ',gmainloop
-        print '(a34,5i12)', 'Number of iterations, per point = '
-     &    ,itertot,nint(float(itertot)/float((nbulk+1)*(nP+1)*(nT+1))),nbulk+1,nP+1,nT+1
-	if (nfailed .gt. 0) then
-	 print '(a,i8,a,i8,a)', 'WARNING: ',nfailed,' of ',
-     &    (nbulk+1)*(nP+1)*(nT+1),' points failed and were skipped'
-	 write(31,'(a,i8,a,i8,a)') 'WARNING: ',nfailed,' of ',
-     &    (nbulk+1)*(nP+1)*(nT+1),' points failed and were skipped'
-	end if
 	write(31,*) ' '
 	write(31,*) 'time for main loop (s) = ',gmainloop
-        write(31,'(a34,5i12)') 'Number of iterations, per point = '
-     &    ,itertot,nint(float(itertot)/float((nbulk+1)*(nP+1)*(nT+1))),nbulk+1,nP+1,nT+1
+	write(31,*) 'rank iterations = ',itertot
+	write(31,*) 'rank failures = ',nfailed
+c     Gather global statistics on rank 0
+	call MPI_Reduce(itertot, itertot_global, 1,
+     &    MPI_INTEGER, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
+	call MPI_Reduce(nfailed, nfailed_global, 1,
+     &    MPI_INTEGER, MPI_SUM, 0, MPI_COMM_WORLD, ierr)
+	if (myrank .eq. 0) then
+	 print*, 'time for main loop (s) = ',gmainloop
+         print '(a34,5i12)',
+     &     'Number of iterations, per point = '
+     &     ,itertot_global,
+     &     nint(float(itertot_global)
+     &     /float((nbulk+1)*(nP+1)*(nT+1))),
+     &     nbulk+1,nP+1,nT+1
+	 if (nfailed_global .gt. 0) then
+	  print '(a,i8,a,i8,a)', 'WARNING: ',nfailed_global,
+     &      ' of ',(nbulk+1)*(nP+1)*(nT+1),
+     &      ' points failed and were skipped'
+	 end if
+	end if
 
+	call MPI_Barrier(MPI_COMM_WORLD, ierr)
 	close (7)		! file name: log
 	close (31)		! file name: qout
 	close (56)		! contains physical properties, including seismic wave velocities
@@ -217,5 +251,6 @@ c         if (jt .eq. 1) then
 	close (99)		! contains species amounts (n_i vector)
 	close (661)		! contains derivative of the phase amount with respect to pressure
 
-        stop 
+        call MPI_Finalize(ierr)
+        stop
         end

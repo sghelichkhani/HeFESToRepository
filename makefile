@@ -1,7 +1,7 @@
 # Compiles HeFESTo
 
-CFT     = gfortran
-LDR     = gfortran
+CFT     = mpif90
+LDR     = mpif90
 FFLAGS  = -ffixed-line-length-132 -fimplicit-none -fno-automatic -Ofast -g -fcheck=all -Wall -fbacktrace
 #  Link to NLOPT library which can be downloaded and installed from https://nlopt.readthedocs.io/en/latest/
 LFLAGS = -lnlopt -lm
@@ -38,6 +38,7 @@ zeroin.o zeroint.o nlmin_V.o myvol.o \
 tlindeman.o asqrt.o sfunc.o dsfunc.o myvoll.o nlmin_VL.o \
 Tspin.o vfunc.o dvfunc.o Prange.o Tlfeas.o Plfeas.o hev.o stishtran.o thermlel.o thermlig.o \
 dfac.o dsort.o dqagse.o d1mach.o dqelg.o dqk21.o dqpsrt.o hillert.o thermg.o Ftotsubg.o \
+mpi_io.o \
 Ftotsubw.o pressurew.o volumew.o thermw.o nlmin_vw.o myvolw.o \
 calpre.o evai95_lps.o fdescr.o ilnobl.o lejust.o calsct.o ifnobl.o apxsct.o gausse.o videal.o vmurnaghan.o \
 volumeh.o thermh.o Ftotsubh.o splie2.o splin2.o spline.o splint.o hsetup.o eoswater.o icebcc.o

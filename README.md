@@ -13,3 +13,7 @@ This version is for testing purposes only, which means we grant the right to dow
 
 Lars Stixrude: lstixrude@epss.ucla.edu
 Carolina Lithgow-Bertelloni: clb@epss.ucla.edu
+
+## MPI Parallelization
+
+MPI support for distributing temperature rows across multiple ranks was added by Sia Ghelichkhan. See [PARAL.md](PARAL.md) for build instructions, usage, and details on the implementation.
